@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { arena, player, tick } from "../combat.js";
+const hero = () => player(0, { max: 135, atk: 18 });
+test("Arena waits for input, then awards all three waves and a single win", () => {
+  const s = arena(0, [hero()]);
+  const input = [{ keys: [true, true, false, true] }];
+  const rewards = [];
+  const step = () => tick(s, input, 1 / 60, (reward) => rewards.push(reward));
+  const original = structuredClone(s);
+  step();
+  assert.deepEqual(s, original);
+  s.started = true;
+  for (let i = 0; i < 3600; i++) step();
+  assert.equal(s.end, "won");
+  assert.equal(s.wave, 3);
+  assert.equal(rewards.filter((r) => r === "win").length, 1);
+  assert.equal(rewards.filter((r) => r === "boss").length, 1);
+  assert.equal(rewards.filter((r) => r === "kill").length, 14);
+});
+test("Dead players cannot move and the party loses when the last player dies", () => {
+  const dead = hero();
+  dead.hp = 0;
+  const s = arena(1, [dead, player(1, { max: 135, atk: 18 })]);
+  s.started = true;
+  tick(s, [{ x: 1 }, { x: 1 }], 0.04, () => {});
+  assert.equal(dead.x, 600);
+  assert.ok(s.players[1].x > 634);
+  assert.equal(s.end, "");
+  s.players[1].hp = 0;
+  tick(s, [], 0.04, () => {});
+  assert.equal(s.end, "lost");
+});
+test("Frost uses mana and respects cooldown", () => {
+  const s = arena(0, [hero()]);
+  s.started = true;
+  const cast = () => tick(s, [{ keys: [false, true] }], 0.01, () => {});
+  cast();
+  assert.equal(s.players[0].mp, 68);
+  assert.ok(s.mobs.every((m) => m.frozen > 0));
+  cast();
+  assert.ok(s.players[0].mp > 68);
+});

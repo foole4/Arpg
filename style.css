@@ -1,0 +1,472 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #080e15;
+  color: #ffebbf;
+  font:
+    15px Georgia,
+    serif;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+canvas,
+main {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+main {
+  width: auto;
+  height: auto;
+  inset: max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  --s: clamp(1px, min(0.128vw, 0.23vh), 1.42px);
+  font-size: var(--s);
+}
+button {
+  cursor: pointer;
+  background: linear-gradient(#28313a, #0c1018);
+  border: 1px solid #aa8550;
+  color: inherit;
+  font: inherit;
+  box-shadow:
+    inset 0 0 0 2px #10121a,
+    0 2px 6px #000b;
+  padding: 0;
+  border-radius: 6px;
+  touch-action: manipulation;
+}
+button:active {
+  filter: brightness(1.45);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+svg {
+  width: 24em;
+  height: 24em;
+  fill: none;
+  stroke: #f6d79d;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+nav {
+  position: absolute;
+  right: 0;
+  display: flex;
+  gap: 7em;
+}
+nav button {
+  width: 42em;
+  height: 42em;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.alert:after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff632d;
+  border: 1px solid gold;
+}
+#gold {
+  position: absolute;
+  right: 2em;
+  top: 50em;
+  text-shadow: 0 1px 3px black;
+  display: flex;
+  align-items: center;
+  gap: 5em;
+}
+#coins {
+  font-size: 16em;
+}
+#gold svg {
+  width: 20em;
+  height: 20em;
+}
+#hero {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 240em;
+  height: 72em;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  text-align: left;
+  text-shadow: 0 1px 3px black;
+}
+.face,
+#stick,
+#stick i,
+#actions button {
+  border-radius: 50%;
+  position: absolute;
+}
+.face {
+  width: 68em;
+  height: 68em;
+  top: 0;
+  background: #1a2532 url(assets/portrait.webp) center/cover;
+  border: 2px solid #daba78;
+  box-shadow:
+    0 0 0 2px #18141a,
+    0 3px 8px #000;
+}
+.face b {
+  position: absolute;
+  bottom: -0.5em;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: #151824;
+  border: 1px solid #dfb86c;
+  font-size: 15em;
+  width: 1.65em;
+  line-height: 1.55;
+  text-align: center;
+}
+.bars {
+  position: absolute;
+  left: 50em;
+  right: 0;
+  top: 0;
+}
+strong {
+  font-size: 17em;
+  margin-left: 1.3em;
+  letter-spacing: 1px;
+}
+.bar {
+  margin-top: 3em;
+  position: relative;
+  height: 17em;
+  border: 1px solid #bf985c;
+  border-radius: 0 6em 6em 0;
+  overflow: hidden;
+  background: #110d16;
+  box-shadow: 0 2px 3px #0009;
+  text-align: center;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#ff7163, #ca2e32 40%, #771221);
+}
+#energy {
+  background: linear-gradient(#78dcff, #246ac6 40%, #133879);
+}
+.bar span {
+  font: bold 12em/1.26 Arial;
+  position: absolute;
+  inset: 0;
+  color: white;
+}
+.xp {
+  height: 5em;
+  border-color: #594526;
+}
+#xp {
+  background: #ffca66;
+}
+header {
+  position: absolute;
+  top: 2em;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  text-align: center;
+  text-shadow:
+    0 2px 3px #000,
+    0 0 7px black;
+}
+#zone {
+  font-size: 21em;
+  letter-spacing: 0.04em;
+}
+#zone:before,
+#zone:after {
+  content: "✦";
+  color: #e6b464;
+  font-size: 0.7em;
+  margin: 0 0.65em;
+  vertical-align: middle;
+}
+#goal {
+  margin-top: 0.34em;
+  border-top: 1px solid;
+  border-image: linear-gradient(90deg, transparent, #c1995d, transparent) 1;
+  padding-top: 0.36em;
+  font: 14em Arial;
+  color: #f1ddba;
+}
+#notice {
+  position: absolute;
+  top: 24%;
+  width: 100%;
+  text-align: center;
+  text-shadow:
+    0 1px 4px black,
+    0 0 6px black;
+  font: bold 17em Georgia;
+  pointer-events: none;
+  color: #ffd880;
+}
+#joystick {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 43%;
+  height: 64%;
+}
+#stick {
+  width: 132em;
+  height: 132em;
+  left: 25em;
+  bottom: 22em;
+  border: 2px solid #e4c18887;
+  background: radial-gradient(#17233633, #060e19a8);
+  box-shadow:
+    0 0 0 4px #090f1766,
+    inset 0 0 0 5px #0e152250,
+    inset 0 0 0 6px #dbbe8055;
+}
+#stick:before,
+#stick:after {
+  content: "◆";
+  color: #e6c58d;
+  position: absolute;
+  font-size: 11em;
+  top: -0.68em;
+  left: 46%;
+  text-shadow: 0 11.6em #e6c58d;
+}
+#stick:after {
+  top: 45%;
+  left: -0.53em;
+  text-shadow: 11.6em 0 #e6c58d;
+}
+#stick i {
+  inset: 27%;
+  border: 2px solid #dabc86;
+  background: radial-gradient(
+    ellipse at 38% 25%,
+    #70818c,
+    #283343 60%,
+    #111522
+  );
+  box-shadow:
+    0 3px 8px black,
+    inset 0 0 0 3px #151c26,
+    inset 0 0 0 4px #9a8f7e;
+}
+#actions {
+  position: absolute;
+  right: 8em;
+  bottom: 9em;
+}
+#actions button {
+  width: 66em;
+  height: 66em;
+  border: 2px solid #ebc582;
+  box-shadow:
+    0 0 0 3px #110f14,
+    0 0 0 4px #ae844a,
+    0 4px 12px 4px #0009,
+    inset 0 0 9px 3px #000b;
+  background-image: url(assets/skills.webp);
+  background-size: 204% 204%;
+  overflow: hidden;
+}
+#actions .a0 {
+  width: 96em;
+  height: 96em;
+  right: 4em;
+  bottom: 3em;
+}
+#actions .a1 {
+  right: 117em;
+  bottom: 13em;
+  background-position: 100% 0;
+}
+#actions .a2 {
+  right: 84em;
+  bottom: 100em;
+  background-position: 0 100%;
+}
+#actions .a3 {
+  right: 0;
+  bottom: 117em;
+  background-position: 100% 100%;
+}
+#actions span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: bold 20em Arial;
+  background: #070a16ba;
+  color: white;
+}
+#actions span:empty {
+  display: none;
+}
+#actions .active {
+  filter: brightness(1.55);
+}
+dialog {
+  background: linear-gradient(130deg, #202837, #101620 55%, #191e29);
+  border: 1px solid #c09d66;
+  box-shadow:
+    inset 0 0 0 4px #0c111c,
+    inset 0 0 0 5px #725939,
+    0 10px 40px black;
+  color: #f7e7c9;
+  width: min(460px, 95vw);
+  max-height: 92dvh;
+  padding: 18px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: #030611ac;
+}
+dialog button {
+  padding: 10px 13px;
+  min-height: 42px;
+}
+h2 {
+  font-weight: normal;
+  margin: 5px 0 18px;
+  font-size: 24px;
+  color: #ffdb97;
+}
+h3 {
+  color: #d7ad71;
+  font-weight: normal;
+  margin: 16px 0 6px;
+}
+p,
+small {
+  font: 14px/1.5 Arial;
+  color: #ccd4e3;
+}
+.close {
+  float: right;
+  font-size: 23px;
+  padding: 3px 13px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 0;
+  border-top: 1px solid #ffffff20;
+}
+.row div {
+  flex: 1;
+}
+small {
+  display: block;
+  font-size: 13px;
+}
+.primary {
+  width: 100%;
+  background: linear-gradient(#825427, #48261a);
+  margin: 7px 0;
+}
+input {
+  width: 100%;
+  user-select: text;
+  -webkit-user-select: text;
+  background: #0d1219;
+  color: white;
+  font-size: 16px;
+  padding: 11px;
+  border: 1px solid #876738;
+}
+@media (max-width: 730px), (orientation: portrait) {
+  main {
+    font-size: clamp(0.83px, 0.242vw, 1.22px);
+  }
+  #hero {
+    width: 197em;
+  }
+  nav {
+    gap: 5em;
+  }
+  nav button {
+    width: 40em;
+    height: 44em;
+  }
+  header {
+    top: 87em;
+  }
+  #notice {
+    top: 160em;
+  }
+  #stick {
+    left: 6em;
+    bottom: 12em;
+  }
+  #actions {
+    right: 2em;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  main {
+    font-size: clamp(0.76px, 0.244vh, 1px);
+  }
+  #stick {
+    left: 12em;
+    bottom: 10em;
+  }
+  header {
+    top: 0;
+  }
+  #hero {
+    width: 204em;
+  }
+  #notice {
+    top: 22%;
+  }
+}
+@media (orientation: portrait) and (max-width: 370px) {
+  main {
+    font-size: 0.227vw;
+  }
+}
+@media (min-width: 731px) and (max-width: 830px) and (min-height: 501px) {
+  main {
+    font-size: 0.92px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 670px) {
+  main {
+    font-size: 0.126vw;
+  }
+}
+#hero.alert:after {
+  top: 0;
+  left: 48em;
+}
+dialog button + button {
+  margin-left: 3px;
+}

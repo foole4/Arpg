@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b1019" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="assets/portrait.webp" />
+    <title>Пепельный предел • ARPG</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <svg
+      style="position: absolute; width: 0; height: 0"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <symbol id="bag" viewBox="0 0 24 24">
+          <path
+            d="M9 5V3h6v2M5 10Q5 5 10 5h4q5 0 5 5v10H5zM5 11h14M9 11v3h6v-3M5 13H3v6h2m14-6h2v6h-2"
+          />
+        </symbol>
+        <symbol id="map" viewBox="0 0 24 24">
+          <path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17" />
+        </symbol>
+        <symbol id="party" viewBox="0 0 24 24">
+          <circle cx="9" cy="8" r="4" />
+          <path d="M2 20q0-7 7-7t7 7zM16 5a4 4 0 0 1 0 7m2 2q4 1 4 6h-3" />
+        </symbol>
+        <symbol id="full" viewBox="0 0 24 24">
+          <path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6" />
+        </symbol>
+        <symbol id="exit" viewBox="0 0 24 24">
+          <path d="M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6" />
+        </symbol>
+        <symbol id="coin" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" fill="#94602b" />
+          <path d="M12 5l4 7-4 7-4-7z" fill="#ffdb7b" />
+        </symbol>
+      </defs>
+    </svg>
+    <canvas id="field"></canvas>
+    <main>
+      <button id="hero" aria-label="Герой">
+        <div class="bars">
+          <strong>Страж</strong>
+          <div class="bar"><i id="life"></i><span id="hp"></span></div>
+          <div class="bar"><i id="energy"></i><span id="mp"></span></div>
+          <div class="bar xp"><i id="xp"></i></div>
+        </div>
+        <div class="face"><b id="level"></b></div>
+      </button>
+      <header>
+        <div id="zone"></div>
+        <div id="goal"></div>
+      </header>
+      <nav>
+        <button id="inventory" aria-label="Снаряжение">
+          <svg><use href="#bag" /></svg>
+        </button>
+        <button id="atlas" aria-label="Атлас">
+          <svg><use href="#map" /></svg>
+        </button>
+        <button id="group" aria-label="Группа">
+          <svg><use href="#party" /></svg>
+        </button>
+        <button id="fullscreen" aria-label="Полный экран">
+          <svg><use href="#full" /></svg>
+        </button>
+      </nav>
+      <div id="gold">
+        <svg><use href="#coin" /></svg><b id="coins"></b>
+      </div>
+      <div id="notice"></div>
+      <div id="joystick">
+        <div id="stick"><i></i></div>
+      </div>
+      <div id="actions"></div>
+    </main>
+    <dialog id="panel"></dialog>
+    <script src="assets/peerjs.min.js"></script>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>
