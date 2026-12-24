@@ -1,7 +1,20 @@
 import { clamp } from "./combat.js";
 const canvas = document.querySelector("canvas"),
   c = canvas.getContext("2d");
-const art = ["hero", "imp", "mage", "boss", "floor"].map((name) => {
+const art = [
+  "hero",
+  "imp",
+  "mage",
+  "boss",
+  "floor",
+  "town",
+  "role0",
+  "role1",
+  "land0",
+  "land1",
+  "land2",
+  "land3",
+].map((name) => {
   const img = new Image();
   img.src = "assets/" + name + ".webp";
   return img;
@@ -49,7 +62,7 @@ function glow(x, y, r, color) {
 function sprite(p, me, t) {
   const index = p.type === undefined ? 0 : p.type + 1;
   const size = [99, 67, 74, 134][index];
-  const image = art[index];
+  const image = art[p.role ? 5 + p.role : index];
   c.save();
   c.translate(p.x, p.y);
   c.save();
@@ -62,12 +75,20 @@ function sprite(p, me, t) {
   }
   c.restore();
   if (!index) glow(0, -29, 70, "#44dcff60");
-  if (p.frozen > 0) glow(0, -18, 57, "#70faff");
+  if (p.frozen > 0 || p.chill > 0) glow(0, -18, 57, "#70faff");
   c.scale(p.face, 1);
   const bob = Math.sin(t * (p.walk ? 15 : 3) + p.x * 0.02);
   c.translate(0, bob * (p.walk ? 4 : 1.6));
   if (p.walk) c.rotate(bob * 0.065);
-  if (p.cd?.[0] > 0.28) c.rotate(0.13);
+  if (p.flash > 0) {
+    c.translate(-p.flash * 50, 0);
+    c.rotate(-p.flash);
+  }
+  if (p.cd?.[0] > 0.18) {
+    const swing = Math.sin((p.cd[0] - 0.18) * 12);
+    c.translate(15 * swing, -4 * swing);
+    c.rotate(0.32 * swing);
+  }
   if (p.immune > 0) c.globalAlpha = 0.66;
   if (image.naturalWidth)
     c.drawImage(
@@ -123,6 +144,16 @@ function fx(f) {
       c.stroke();
     }
   }
+  if (f.type === "bolt") {
+    c.translate(0, -32);
+    c.rotate(f.a);
+    const color = f.green ? "#65ffac" : "#ff7629";
+    const x = u * f.r;
+    glow(x, 0, 31, color);
+    disc(x, 0, 6, "#fff4bf");
+    for (let i = 1; i < 10; i++)
+      disc(x - i * 5, Math.sin(i + u * 7) * 4, 6 - i * 0.5, color);
+  }
   if (f.type === "dash") {
     c.rotate(f.a);
     for (let i = 0; i < 8; i++) {
@@ -148,25 +179,79 @@ function fx(f) {
   c.restore();
 }
 export function render(s, me, t) {
-  const scale = Math.max(
-    w / 1200,
-    h / 1200,
-    Math.min(w, h) / (w > h ? 550 : 470),
-  );
-  const dx = clamp(w / 2 - me.x * scale, w - 1200 * scale, 0),
-    dy = clamp(h / 2 - me.y * scale, h - 1200 * scale, 0);
+  const size = s.size || 1200;
+  const scale = s.town
+    ? Math.max(w, h) / 1200
+    : Math.max(w / size, h / size, Math.min(w, h) / (w > h ? 550 : 470));
+  const dx = clamp(w / 2 - me.x * scale, w - size * scale, 0),
+    dy = clamp(
+      h * (s.town && w > h ? 0.65 : 0.5) - me.y * scale,
+      h - size * scale,
+      0,
+    );
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.fillStyle = "#0a111c";
   c.fillRect(0, 0, w, h);
   c.save();
   c.translate(dx, dy);
   c.scale(scale, scale);
-  if (art[4].naturalWidth) c.drawImage(art[4], 0, 0, 1200, 1200);
-  c.fillStyle = ["#07112142", "#800f214c", "#07639955", "#4d028066"][s.tier];
-  c.fillRect(0, 0, 1200, 1200);
-  for (const x of [85, 1115])
-    for (const y of [439, 667])
-      glow(x, y, 110 + Math.sin(t * 7) * 9, "#ff982874");
+  if (s.town) {
+    document.getElementById("city").style.transform =
+      "translate(" +
+      (dx + 600 * scale - w / 2) +
+      "px," +
+      (dy + 600 * scale - h * (w > h ? 0.65 : 0.5)) +
+      "px)";
+    if (art[5].naturalWidth) c.drawImage(art[5], 0, 0, 1200, 1200);
+    c.fillStyle = "#10132940";
+    c.fillRect(0, 0, 1200, 1200);
+  } else if (s.sites) {
+    const land = art[8 + s.tier];
+    if (land.naturalWidth)
+      for (let i = 0; i < 5; i++)
+        for (let j = 0; j < 5; j++) {
+          c.save();
+          c.translate((i + (i % 2)) * 520, (j + (j % 2)) * 520);
+          c.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1);
+          c.drawImage(land, 0, 0, 521, 521);
+          c.restore();
+        }
+    c.fillStyle = "#03122240";
+    c.fillRect(0, 0, size, size);
+    for (const site of s.sites) {
+      const hue = site.done ? "#55ffa0" : "#ffd176";
+      glow(site.x, site.y, 132, hue + "65");
+      disc(site.x, site.y, 102, hue, 2);
+      for (let i = 0; i < 12; i++) {
+        const a = t * 0.45 + (i * tau) / 12;
+        disc(site.x + Math.cos(a) * 92, site.y + Math.sin(a) * 92, 3, hue);
+      }
+      label(
+        site.done ? "✓" : "✦",
+        site.x,
+        site.y + 8 + 5 * Math.sin(t * 3),
+        hue,
+        48,
+      );
+    }
+    for (const box of s.chests)
+      if (!box.done) {
+        glow(box.x, box.y, 58, "#ffbf4499");
+        c.fillStyle = "#603315";
+        c.fillRect(box.x - 17, box.y - 13, 34, 26);
+        c.strokeStyle = "#ffcb64";
+        c.lineWidth = 3;
+        c.strokeRect(box.x - 17, box.y - 13, 34, 26);
+        label("◆", box.x, box.y + 6, "#ffdf88", 18);
+      }
+  } else if (art[4].naturalWidth) c.drawImage(art[4], 0, 0, 1200, 1200);
+  if (s.trap) {
+    const { x, y, left } = s.trap;
+    const color = s.tier === 2 ? "#58dfff" : "#ff5522";
+    disc(x, y, 110, color + "35");
+    disc(x, y, 110, color, 3);
+    disc(x, y, 110 * (1 - left / 1.35), color + "85");
+  }
   for (const m of s.mobs)
     if (m.wind > 0) {
       disc(m.x, m.y, 135, "#ff290e42");
@@ -192,6 +277,19 @@ export function render(s, me, t) {
     c.strokeStyle = "#a2132090";
     c.lineWidth = 12;
     c.strokeRect(0, 0, w, h);
+  }
+  if (s.sites) {
+    const x = w - 56,
+      y = h < 490 ? 126 : 185;
+    disc(x, y, 41, "#070e1ece");
+    disc(x, y, 41, "#c49b58", 1);
+    function dot(p, color, r) {
+      disc(x + (p.x - 1300) / 45, y + (p.y - 1300) / 45, r, color);
+    }
+    for (const site of s.sites) dot(site, site.done ? "#476563" : "#ffd264", 4);
+    for (const box of s.chests) if (!box.done) dot(box, "#e99653", 2);
+    for (const m of s.mobs) dot(m, "#ff413a", 3);
+    for (const p of s.players) dot(p, p === me ? "white" : "cyan", 3);
   }
   // Mark enemies outside the visible arena.
   for (const m of s.mobs) {

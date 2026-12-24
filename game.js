@@ -1,4 +1,4 @@
-import { arena, player, tick, maps, clamp } from "./combat.js";
+import { journey, player, tick, maps, clamp } from "./combat.js";
 import { render } from "./render.js";
 const $ = (id) => document.getElementById(id);
 const panel = $("panel");
@@ -16,6 +16,9 @@ const key = "ash-frontier-1";
 try {
   profile = JSON.parse(localStorage.getItem(key)) || profile;
 } catch {}
+const roles = ["Страж", "Пиромант", "Целительница"];
+profile.role ??= 0;
+profile.quest ??= -1;
 const slots = ["Клинок", "Кираса", "Печать"];
 const colors = ["#e2dfd5", "#74bdff", "#ffd173", "#ff9249"];
 const qualities = ["Простой", "Магический", "Редкий", "Древний"];
@@ -24,6 +27,7 @@ const random = (n) => Math.floor(Math.random() * n);
 function stats() {
   const [weapon, armor, ring] = profile.gear;
   return {
+    role: profile.role,
     max:
       125 + profile.level * 10 + profile.talents[1] * 20 + (armor?.value || 0),
     atk:
@@ -44,7 +48,7 @@ function notify(msg) {
   noticeTimer = setTimeout(() => ($("notice").textContent = ""), 2400);
 }
 let id = 0,
-  world = arena(0, [player(0, stats())]);
+  world = journey(0, [player(0, stats())], true);
 const me = () => world.players.find((p) => p.id === id) || world.players[0];
 function save() {
   try {
@@ -57,11 +61,23 @@ function save() {
 }
 function updateStats(p, data) {
   if (!p || !Number.isFinite(data?.max) || !Number.isFinite(data?.atk)) return;
+  if (roles[data.role]) p.role = data.role;
   p.max = clamp(data.max, 1, 100000);
   p.atk = clamp(data.atk, 1, 10000);
   p.hp = Math.min(p.hp, p.max);
 }
 function reward(kind, tier) {
+  if (kind === "seal" || kind === "chest") {
+    const gold = (kind === "seal" ? 15 : 25) * (tier + 1);
+    profile.coins += gold;
+    if (kind === "seal" && profile.quest >= 0)
+      profile.quest = Math.min(3, profile.quest + 1);
+    notify(
+      (kind === "seal" ? "Печать снята" : "Тайник") + "  ·  +" + gold + " ◈",
+    );
+    save();
+    return;
+  }
   const win = kind === "win",
     boss = kind === "boss";
   profile.coins += (win ? 40 : boss ? 20 : 3 + random(5)) * (tier + 1);
@@ -300,8 +316,9 @@ function inventory() {
 }
 function hero() {
   show(
-    "Страж  ·  " + profile.level + " ур.",
-    "<p>Опыт " +
+    roles[profile.role] + "  ·  " + profile.level + " ур.",
+    (world.town ? button("Выбрать класс", "classes", "", "primary") : "") +
+      "<p>Опыт " +
       profile.xp +
       " / " +
       required() +
@@ -317,21 +334,29 @@ function hero() {
           ),
         )
         .join("") +
-      "<h3>Управление</h3><p>Двигайтесь левым стиком или WASD. Удерживайте меч (пробел), чтобы подойти к цели и бить по дуге. Движение стиком отменяет автоматическое сближение.</p><p>Снежинка (Q) замораживает врагов за 32 маны. Рывок (Shift) позволяет уклониться. Зелье (E) лечит 48% здоровья.</p><p>Добыча собирается автоматически. Зачистите три волны и победите босса, чтобы открыть следующую карту. В группе меню не останавливает бой.</p>",
+      "<h3>Управление</h3><p>Двигайтесь левым стиком или WASD. Удерживайте меч (пробел), чтобы подойти к цели и бить по дуге. Движение стиком отменяет автоматическое сближение.</p><p>Навык (Q) расходует 32 маны. Страж замораживает врагов, Пиромант бьёт огнём по области, Целительница лечит группу. Рывок (Shift) позволяет уклониться. Зелье (E) лечит 48% здоровья.</p><p>Добыча собирается автоматически. Снимите три печати и победите босса, чтобы открыть следующую карту. В группе меню не останавливает бой.</p>",
   );
 }
 function atlas() {
   show(
-    "Атлас предела",
-    "<p>" +
+    "Врата миров",
+    (!id && !world.town
+      ? button("Вернуться в город", "town", "", "primary")
+      : "") +
+      "<p>" +
       (id
         ? "Карту выбирает ведущий."
-        : "Выбор карты начнёт новый бой. Добыча останется у вас.") +
+        : "Подойдите к золотым меткам и победите защитников. Оранжевые точки — тайники. Добыча сохраняется.") +
       "</p>" +
       maps
         .map(([name, mod], i) =>
           row(
-            i + 1 + " · " + name,
+            '<i class="tile" style="background-image:url(assets/land' +
+              i +
+              '.webp)"></i>' +
+              (i + 1) +
+              " · " +
+              name,
             mod + " · ×" + (i + 1) + " опыта",
             button(
               i > profile.unlocked ? "Закрыто" : "Войти",
@@ -359,20 +384,133 @@ function result() {
       (id
         ? "<p>Ждём выбора ведущего…</p>"
         : button("Снова в бой", "start", world.tier, "primary") +
-          button("Открыть атлас", "atlas")) +
+          button("В город", "town")) +
       button("Снаряжение", "inventory"),
     false,
   );
 }
-function start(tier) {
+function start(tier, town = false) {
   if (id || tier > profile.unlocked) return;
-  world = arena(
+  world = journey(
     tier,
-    world.players.map((p) => player(p.id, { max: p.max, atk: p.atk })),
+    world.players.map((p) =>
+      player(p.id, { role: p.role, max: p.max, atk: p.atk }),
+    ),
+    town,
   );
   panel.close();
 }
+function classes() {
+  show(
+    "Зал гильдии",
+    roles
+      .map((name, i) =>
+        row(
+          '<img class="tile" src="assets/' +
+            ["hero", "role0", "role1"][i] +
+            '.webp">' +
+            name,
+          [
+            "Защита · Ледяной купол даёт 1,2 с неуязвимости и замораживает врагов",
+            "Урон · Дальние атаки и взрыв с тройным уроном",
+            "Поддержка · Дальний бой и лечение союзников рядом на 28%",
+          ][i],
+          button(
+            i === profile.role ? "Выбран" : "Выбрать",
+            "role",
+            i,
+            "",
+            profile.role === i,
+          ),
+        ),
+      )
+      .join("") +
+      "<p>Уровень, таланты и экипировка общие для всех классов.</p>",
+  );
+}
+function quest() {
+  const q = profile.quest;
+  show(
+    "Летописец Элиан",
+    '<img class="tile" src="assets/role3.webp"><h3>Три печати</h3><p>За вратами гаснут маяки. Очистите три святилища на любом этаже и вернитесь ко мне.</p><progress max="3" value="' +
+      Math.max(0, q) +
+      '"></progress><p>Награда · 100 ◈ и очко таланта</p>' +
+      button(
+        q < 0
+          ? "Взять задание"
+          : q === 3
+            ? "Забрать награду"
+            : q + " / 3 печатей",
+        "contract",
+        "",
+        "primary",
+        q >= 0 && q < 3,
+      ),
+  );
+}
+function forge() {
+  show(
+    "Кузнец Бран",
+    '<img class="tile" src="assets/role2.webp"><p>Усилю надетый предмет до пяти раз. В кошельке ' +
+      profile.coins +
+      " ◈</p>" +
+      profile.gear
+        .map((item, i) => {
+          if (!item) return row(slots[i], "Наденьте предмет", "");
+          const n = item.rank || 0,
+            cost = 50 * (1 + n);
+          return row(
+            slots[i] + " +" + item.value,
+            "Закалка " + n + "/5 · +" + (i === 1 ? 10 : 2),
+            button(
+              cost + " ◈",
+              "upgrade",
+              i,
+              "",
+              n >= 5 || profile.coins < cost,
+            ),
+          );
+        })
+        .join("") +
+      button("Снаряжение", "inventory", "", "primary"),
+  );
+}
+$("forge").onclick = forge;
+$("quest").onclick = quest;
+$("portal").onclick = atlas;
+$("change").onclick = classes;
 const commands = {
+  town: () => start(0, true),
+  classes,
+  role: (i) => {
+    if (world.town) {
+      profile.role = i;
+      save();
+      panel.close();
+    }
+  },
+  contract: () => {
+    if (profile.quest === 3) {
+      profile.coins += 100;
+      profile.points++;
+      profile.quest = -1;
+    } else if (profile.quest < 0) profile.quest = 0;
+    save();
+    panel.close();
+  },
+  upgrade: (i) => {
+    const item = profile.gear[i],
+      n = item.rank || 0,
+      cost = 50 * (1 + n);
+    if (world.town && n < 5 && profile.coins >= cost) {
+      profile.coins -= cost;
+      item.rank = n + 1;
+      item.value += i === 1 ? 10 : 2;
+      save();
+      forge();
+    }
+  },
+
   close: () => panel.close(),
   start,
   atlas,
@@ -490,7 +628,7 @@ function disconnect(msg) {
   old?.destroy();
   if (id) {
     id = 0;
-    start(0);
+    start(0, true);
   } else world.players = [me()];
   panel.close();
   notify(msg);
@@ -511,7 +649,7 @@ function connect(code) {
     location.hostname === "127.0.0.1" && location.search.includes("testPeer");
   const options = local ? { host: "127.0.0.1", port: 9000, path: "/" } : {};
   const instance = (peer = new Peer(
-    code ? undefined : "ash-v1-" + room,
+    code ? undefined : "ash-v2-" + room,
     options,
   ));
   group();
@@ -532,7 +670,7 @@ function connect(code) {
       group();
       return;
     }
-    host = instance.connect("ash-v1-" + room, {
+    host = instance.connect("ash-v2-" + room, {
       reliable: true,
       serialization: "json",
     });
@@ -553,9 +691,13 @@ function connect(code) {
           panel.close();
           notify("Вы в группе");
         }
-        if (world.end && !msg.world.end) panel.close();
+        if (world.town !== msg.world.town || (world.end && !msg.world.end))
+          panel.close();
         world = msg.world;
-      } else if (["kill", "boss", "win"].includes(msg.reward) && maps[msg.tier])
+      } else if (
+        ["kill", "boss", "win", "seal", "chest"].includes(msg.reward) &&
+        maps[msg.tier]
+      )
         reward(msg.reward, msg.tier);
     });
   });
@@ -574,7 +716,15 @@ function connect(code) {
         return;
       }
       guests.set(slot, conn);
-      world.players.push(player(slot, { atk: 18, max: 135 }));
+      world.players.push(
+        player(slot, {
+          atk: 18,
+          max: 135,
+          x: me().x + 25,
+          y: me().y,
+          bound: me().bound,
+        }),
+      );
       inputs[slot] = {};
       notify("Игрок присоединился");
       if (panel.open && $("link")) group();
@@ -613,14 +763,27 @@ function hud(p) {
     const el = $(key);
     if (el.textContent !== String(value)) el.textContent = value;
   };
-  text("zone", maps[world.tier][0]);
+  document.body.classList.toggle("town", !!world.town);
+  document.body.dataset.role = profile.role;
+  text("role", roles[profile.role]);
+  text("zone", world.town ? "Златоград" : maps[world.tier][0]);
   text(
     "goal",
-    p.hp <= 0
-      ? "Страж пал · наблюдение"
-      : (world.wave === 3 ? "Босс" : "Волна " + world.wave + " / 3") +
-          "  ·  Врагов: " +
-          world.mobs.length,
+    world.town
+      ? profile.quest < 0
+        ? "Город гильдий"
+        : profile.quest === 3
+          ? "Награда у Элиана"
+          : "Печати · " + profile.quest + " / 3"
+      : p.hp <= 0
+        ? "Наблюдение"
+        : world.wave === 3
+          ? "Владыка пепла"
+          : world.mobs.length
+            ? "Защитники · " + world.mobs.length
+            : "Найдите печати · " +
+              world.sites.filter((a) => a.done).length +
+              " / 3",
   );
   text("coins", profile.coins);
   text("level", profile.level);

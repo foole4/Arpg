@@ -470,3 +470,205 @@ input {
 dialog button + button {
   margin-left: 3px;
 }
+#city,
+.town #actions {
+  display: none;
+}
+.town #city {
+  display: block;
+}
+#city button {
+  position: absolute;
+  font: bold clamp(13px, 1.35vw, 18px) Georgia;
+  transform: translate(-50%, 0);
+  min-width: 7em;
+  padding: 0.6em 0.7em;
+  background: linear-gradient(#263348, #10131f);
+  border-color: #f1c379;
+  border-radius: 4px;
+  box-shadow:
+    0 3px 12px #020510bb,
+    inset 0 0 0 3px #111724;
+}
+#forge,
+#quest {
+  top: 60%;
+}
+#forge {
+  left: 21%;
+}
+#quest {
+  left: 79%;
+}
+#classes {
+  left: 76%;
+  bottom: 6%;
+}
+#city #portal {
+  left: 50%;
+  top: 33%;
+  color: #c1fcff;
+  border-color: #76deff;
+}
+#forge:before,
+#quest:before,
+#portal i {
+  content: "";
+  position: absolute;
+  bottom: 95%;
+  left: 0;
+  width: 100%;
+  height: min(24vw, 22vh);
+  background: url(assets/role2.webp) center bottom/contain no-repeat;
+  filter: drop-shadow(0 6px 6px #000a);
+  animation: breathe 3s ease-in-out infinite;
+}
+#quest:before {
+  background-image: url(assets/role3.webp);
+}
+#portal i {
+  height: min(16vh, 24vw);
+  width: min(13vh, 20vw);
+  left: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    ellipse,
+    #06112c,
+    #154ea1 48%,
+    #35ebff 66%,
+    white 69%,
+    transparent 71%
+  );
+  border-radius: 50%;
+  box-shadow: 0 0 22px cyan;
+  animation: pulse 2s infinite alternate;
+}
+#portal i:before {
+  content: "✧";
+  font-size: 30px;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: rotate 5s infinite linear;
+}
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pulse {
+  to {
+    filter: brightness(1.5);
+    box-shadow: 0 0 40px #71cfff;
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.tile {
+  display: block;
+  float: left;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  background-size: cover;
+  border: 1px solid #a87f46;
+  margin-right: 10px;
+  border-radius: 7px;
+  background-color: #080e19;
+}
+dialog {
+  background:
+    linear-gradient(#101626bc, #101626 130px),
+    url(assets/town.webp) center/cover;
+  border-radius: 10px;
+}
+dialog h2 {
+  padding: 10px 0 15px;
+  border-bottom: 1px solid #d5ab6566;
+  text-shadow: 0 2px 6px black;
+}
+.row {
+  background: #121c2ccd;
+  margin: 6px 0;
+  padding: 9px;
+  border: 1px solid #d5ab6540;
+  border-radius: 6px;
+}
+progress {
+  width: 100%;
+  accent-color: #ffc365;
+}
+body[data-role="1"] .face,
+body[data-role="2"] .face {
+  background-image: url(assets/role0.webp);
+  background-size: 160%;
+  background-position: center top;
+}
+body[data-role="2"] .face {
+  background-image: url(assets/role1.webp);
+}
+body[data-role="1"] .a1 {
+  filter: hue-rotate(174deg);
+}
+body[data-role="2"] .a1 {
+  filter: hue-rotate(-70deg);
+}
+body:not([data-role="0"]) #actions .a0 {
+  background-position: right top;
+}
+body[data-role="1"] .a0 {
+  filter: hue-rotate(174deg);
+}
+body[data-role="2"] .a0 {
+  filter: hue-rotate(-70deg);
+}
+@media (orientation: portrait) {
+  #city #portal {
+    top: 35%;
+  }
+  #forge,
+  #quest {
+    top: 61%;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #forge {
+    left: 30%;
+  }
+  #quest {
+    left: 70%;
+  }
+  #city #portal {
+    top: 35%;
+  }
+  #portal i {
+    height: 13vh;
+    width: 11vh;
+  }
+}
+#city {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#city button {
+  pointer-events: auto;
+}
+#city #classes {
+  display: none;
+}
+.town #change {
+  display: block;
+}
+#change {
+  display: none;
+  position: absolute;
+  right: 4%;
+  bottom: 6%;
+  padding: 12px 14px;
+  font: bold 15px Georgia;
+}
