@@ -10,7 +10,7 @@ const art = [
   "town",
   "role0",
   "role1",
-  "land0",
+  "valley",
   "land1",
   "land2",
   "land3",
@@ -205,52 +205,24 @@ export function render(s, me, t) {
     if (art[5].naturalWidth) c.drawImage(art[5], 0, 0, 1200, 1200);
     c.fillStyle = "#10132940";
     c.fillRect(0, 0, 1200, 1200);
-  } else if (s.sites) {
-    const land = art[8 + s.tier];
-    if (land.naturalWidth)
-      for (let i = 0; i < 5; i++)
-        for (let j = 0; j < 5; j++) {
-          c.save();
-          c.translate((i + (i % 2)) * 520, (j + (j % 2)) * 520);
-          c.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1);
-          c.drawImage(land, 0, 0, 521, 521);
-          c.restore();
-        }
-    c.fillStyle = "#03122240";
-    c.fillRect(0, 0, size, size);
-    for (const site of s.sites) {
-      const hue = site.done ? "#55ffa0" : "#ffd176";
-      glow(site.x, site.y, 132, hue + "65");
-      disc(site.x, site.y, 102, hue, 2);
-      for (let i = 0; i < 12; i++) {
-        const a = t * 0.45 + (i * tau) / 12;
-        disc(site.x + Math.cos(a) * 92, site.y + Math.sin(a) * 92, 3, hue);
-      }
-      label(
-        site.done ? "✓" : "✦",
-        site.x,
-        site.y + 8 + 5 * Math.sin(t * 3),
-        hue,
-        48,
-      );
+    if (s.zone === 1) {
+      c.fillStyle = "#2162ad63";
+      c.fillRect(0, 0, size, size);
     }
-    for (const box of s.chests)
-      if (!box.done) {
-        glow(box.x, box.y, 58, "#ffbf4499");
-        c.fillStyle = "#603315";
-        c.fillRect(box.x - 17, box.y - 13, 34, 26);
-        c.strokeStyle = "#ffcb64";
-        c.lineWidth = 3;
-        c.strokeRect(box.x - 17, box.y - 13, 34, 26);
-        label("◆", box.x, box.y + 6, "#ffdf88", 18);
-      }
-  } else if (art[4].naturalWidth) c.drawImage(art[4], 0, 0, 1200, 1200);
-  if (s.trap) {
-    const { x, y, left } = s.trap;
-    const color = s.tier === 2 ? "#58dfff" : "#ff5522";
-    disc(x, y, 110, color + "35");
-    disc(x, y, 110, color, 3);
-    disc(x, y, 110 * (1 - left / 1.35), color + "85");
+  } else {
+    const img = s.zone === 5 ? art[4] : art[8 + s.tier];
+    if (img.naturalWidth) c.drawImage(img, 0, 0, size, size);
+    c.fillStyle = "#080f1645";
+    c.fillRect(0, 0, size, size);
+    for (const n of s.nodes) {
+      if (n.wait) continue;
+      const hue = ["#98fb7d", "#ffbf67", "#95ebff"][n.item - 8];
+      glow(n.x, n.y, 55, hue + "b5");
+      disc(n.x, n.y, 24, "#0b141fd9");
+      disc(n.x, n.y, 24, hue, 2);
+      label(["♠", "⬟", "♦"][n.item - 8], n.x, n.y + 9, hue, 32);
+      label(["Ясень", "Руда", "Кристалл"][n.item - 8], n.x, n.y - 30, hue, 17);
+    }
   }
   for (const m of s.mobs)
     if (m.wind > 0) {
@@ -260,6 +232,8 @@ export function render(s, me, t) {
     }
   for (const p of [...s.mobs, ...s.players].sort((a, b) => a.y - b.y))
     if (p.hp > 0) sprite(p, me, t);
+  for (const p of s.players)
+    if (p.id !== me.id) label(p.name, p.x, p.y - 98, "#ffdf95", 16);
   for (const b of s.shots) {
     glow(b.x, b.y, 29, "#f300ff");
     disc(b.x, b.y, 7, "#ffcaff");
@@ -278,16 +252,15 @@ export function render(s, me, t) {
     c.lineWidth = 12;
     c.strokeRect(0, 0, w, h);
   }
-  if (s.sites) {
+  if (!s.town) {
     const x = w - 56,
       y = h < 490 ? 126 : 185;
     disc(x, y, 41, "#070e1ece");
     disc(x, y, 41, "#c49b58", 1);
     function dot(p, color, r) {
-      disc(x + (p.x - 1300) / 45, y + (p.y - 1300) / 45, r, color);
+      disc(x + (p.x - 900) / 32, y + (p.y - 900) / 32, r, color);
     }
-    for (const site of s.sites) dot(site, site.done ? "#476563" : "#ffd264", 4);
-    for (const box of s.chests) if (!box.done) dot(box, "#e99653", 2);
+    for (const n of s.nodes) if (!n.wait) dot(n, "#bfff82", 3);
     for (const m of s.mobs) dot(m, "#ff413a", 3);
     for (const p of s.players) dot(p, p === me ? "white" : "cyan", 3);
   }

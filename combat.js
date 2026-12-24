@@ -1,327 +1,407 @@
-export const maps = [
-  ["Изумрудный тракт", "Лесные святилища", 0],
-  ["Багровый склеп", "Лава и быстрые враги", -38],
-  ["Ледяной бастион", "Мороз и шквал заклинаний", 165],
-  ["Предел теней", "Двойные стражи", 260],
+import { distance, act, attack, nearest, hurt, effect } from "./battle.js";
+export { clamp } from "./battle.js";
+export const names = [
+  "Янтарск",
+  "Иней",
+  "Медовый луг",
+  "Северный кряж",
+  "Чёрный брод",
+  "Склеп",
+  "Сердце горы",
 ];
-export const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
-export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
-
-export function player(id, stats) {
-  return {
-    id,
-    x: 600 + id * 34,
-    y: 600,
-    face: 1,
-    cd: [0, 0, 0, 0],
-    ...stats,
-    hp: stats.max,
-    mp: 100,
-    immune: 0,
-    walk: false,
-  };
+export const roads = [[2], [3], [0, 3, 4, 5], [1, 2, 4, 6], [2, 3], [2], [3]];
+export const items = [
+  "Клинок",
+  "Жезл огня",
+  "Посох жизни",
+  "Латы",
+  "Сапоги",
+  "Серебряный меч",
+  "Одеяние",
+  "Ботфорты",
+  "Ясень",
+  "Руда",
+  "Кристалл",
+];
+export const slots = [0, 0, 0, 1, 2, 0, 1, 2];
+export const recipes = [
+  [1, 2, 0],
+  [3, 1, 0],
+  [4, 0, 1],
+  [0, 4, 0],
+  [2, 1, 0],
+  [3, 6, 2],
+  [5, 1, 1],
+  [3, 3, 1],
+];
+export const skills = [
+  "Мороз",
+  "Метеор",
+  "Исцеление",
+  "Лечение 11 с",
+  "Рывок",
+  "Мороз +",
+  "Лечение 7 с",
+  "Дальний рывок",
+];
+const empty = () => items.map(() => 0);
+export function create() {
+  return { accounts: {}, areas: {}, orders: [], serial: 0, time: 0 };
 }
-export function arena(tier, players) {
-  const state = {
-    players,
-    tier,
-    wave: 1,
-    mobs: [],
-    shots: [],
-    fx: [],
-    started: false,
-    end: "",
-    wait: 0,
-  };
-  spawn(state);
-  return state;
-}
-export function journey(tier, players, town = false) {
-  const s = arena(tier, players);
-  s.mobs = [];
-  s.town = town;
-  s.size = town ? 1200 : 2600;
-  for (const p of players) {
-    p.bound = town ? 940 : 2475;
-    if (!town) {
-      p.x += 700;
-      p.y += 700;
-    }
-  }
-  if (town) return s;
-  const offset = Math.random() * Math.PI * 2;
-  s.sites = Array.from({ length: 3 }, (_, i) => {
-    const a = offset + (i * Math.PI * 2) / 3,
-      r = 650 + Math.random() * 240;
-    return {
-      x: Math.round(1300 + r * Math.cos(a)),
-      y: Math.round(1300 + r * Math.sin(a)),
-      done: false,
+export function login(w, key) {
+  let p = w.accounts[key];
+  if (!p) {
+    p = w.accounts[key] = {
+      id: ++w.serial,
+      bag: empty(),
+      banks: [empty(), empty()],
+      gear: [0, 3, 4],
+      xp: empty(),
+      coins: 90,
+      faction: 0,
+      clan: "",
+      party: 0,
+      zone: 0,
     };
-  });
-  s.chests = Array.from({ length: 6 }, () => ({
-    x: 300 + Math.random() * 2000,
-    y: 300 + Math.random() * 2000,
-  }));
-  return s;
+    p.bag[1] = 1;
+    p.bag[2] = 1;
+    p.name = "Странник " + p.id;
+    enter(w, p, 0);
+  }
+  p.online = true;
+  p.input = {};
+  return p;
 }
-function explore(s, living, reward) {
-  for (const box of s.chests)
-    if (!box.done && living.some((p) => distance(p, box) < 72)) {
-      box.done = true;
-      effect(s, box, "loot", 1);
-      reward("chest");
-    }
-  if (s.mobs.length) return;
-  if (s.active != null) {
-    s.sites[s.active].done = true;
-    s.active = null;
-    for (const p of living)
-      p.hp = Math.min(p.max, p.hp + Math.ceil(p.max * 0.3));
-    reward("seal");
-    if (s.sites.every((site) => site.done)) {
-      s.wave = 3;
-      spawn(s);
-      for (const m of s.mobs) {
-        m.x += 700;
-        m.y += 700;
-        m.bound = 2475;
-      }
-      return;
-    }
-  }
-  if (s.wave === 3) {
-    s.end = "won";
-    reward("win");
-    return;
-  }
-  const i = s.sites.findIndex(
-    (site) => !site.done && living.some((p) => distance(p, site) < 102),
-  );
-  if (i < 0) return;
-  s.active = i;
-  s.wave = s.sites.some((site) => site.done) ? 2 : 1;
-  spawn(s);
-  for (const m of s.mobs) {
-    m.x += s.sites[i].x - 600;
-    m.y += s.sites[i].y - 600;
-    m.bound = 2475;
-  }
+function power(p) {
+  p.role = [0, 1, 2][p.gear[0]] || 0;
+  const rank = (i) => Math.floor(Math.sqrt((p.xp[i] || 0) / 5));
+  p.atk =
+    p.gear[0] < 0 ? 6 : 19 + rank(p.gear[0]) * 3 + (p.gear[0] === 5 ? 14 : 0);
+  p.max =
+    100 +
+    (p.gear[1] === 3 ? 55 : p.gear[1] === 6 ? 30 : 0) +
+    p.gear.slice(1).reduce((n, i) => n + rank(i) * 7, 0);
+  p.hp = Math.min(p.hp || p.max, p.max);
 }
-function spawn(s) {
-  const t = s.tier,
-    w = s.wave;
-  function enemy(x, y, type) {
-    const hp = Math.round(
-      [49, 42, 320][type] *
-        (1 + t * 0.62) *
-        (1 + 0.45 * (s.players.length - 1)),
-    );
-    s.mobs.push({
+const layouts = [
+  [
+    [780, 930, 8],
+    [1100, 1020, 9],
+    [360, 670, 8],
+    [1210, 430, 8],
+    [600, 350, 9],
+    [1480, 1200, 8],
+  ],
+  [
+    [780, 920, 9],
+    [1080, 1100, 9],
+    [400, 400, 9],
+    [1340, 590, 10],
+    [720, 1300, 8],
+  ],
+  [
+    [825, 1000, 10],
+    [1190, 650, 10],
+    [600, 700, 10],
+    [400, 450, 9],
+    [1430, 470, 10],
+  ],
+];
+function mob(s, x, y, type) {
+  const hp =
+    [57, 62, s.zone === 6 ? 2100 : 420][type] * (s.zone === 4 ? 1.5 : 1);
+  return {
+    x,
+    y,
+    home: [x, y],
+    type,
+    hp,
+    max: hp,
+    face: -1,
+    wind: 0,
+    frozen: 0,
+    cd: 1,
+    bound: 1675,
+  };
+}
+function area(zone) {
+  const town = zone < 2;
+  const s = {
+    zone,
+    town,
+    size: town ? 1200 : 1800,
+    tier: [0, 2, 0, 2, 1, 3, 1][zone],
+    mobs: [],
+    nodes: [],
+    fx: [],
+    shots: [],
+    respawn: [],
+  };
+  if (!town) {
+    s.nodes = (layouts[zone - 2] || []).map(([x, y, item]) => ({
       x,
       y,
-      hp,
-      max: hp,
-      type,
-      cd: 1 + Math.random(),
-      frozen: 0,
-      face: x > 600 ? -1 : 1,
-      wind: 0,
+      item,
+      wait: 0,
+    }));
+    const spawns =
+      zone >= 5
+        ? [
+            [900, 600, 0],
+            [750, 500, 1],
+            [1030, 480, 0],
+            [900, 280, 2],
+          ]
+        : [
+            [1050, 760, 0],
+            [530, 540, 1],
+            [820, 430, 0],
+            [1250, 1330, 1],
+            [520, 1080, 0],
+            [1370, 580, 0],
+          ];
+    s.mobs = spawns.map((args) => mob(s, ...args));
+  }
+  return s;
+}
+function enter(w, p, z) {
+  const group = p.party || p.id;
+  const key = z < 5 ? String(z) : z + "-" + group;
+  if (
+    !w.areas[key] ||
+    (z >= 5 &&
+      !Object.values(w.accounts).some((a) => a.online && a.area === key))
+  )
+    w.areas[key] = area(z);
+  Object.assign(p, {
+    zone: z,
+    area: key,
+    x: z < 2 ? 600 : 900,
+    y: z < 2 ? 600 : 900,
+    walk: false,
+    face: 1,
+    bound: z < 2 ? 940 : 1675,
+    immune: 2,
+    cd: [0, 0, 0, 0],
+    mp: 100,
+    input: {},
+    lock: 0,
+  });
+  power(p);
+  if (z < 2) p.hp = p.max;
+}
+function add(p, i, n = 1) {
+  p.bag[i] += n;
+}
+function note(p, msg) {
+  p.message = msg;
+  p.seq = (p.seq || 0) + 1;
+}
+function auction(w, p, id) {
+  const order = w.orders.find((o) => o.id === id && o.zone === p.zone);
+  if (!order) return;
+  if (order.owner !== p.id) {
+    if (p.coins < order.price) return note(p, "Недостаточно монет");
+    p.coins -= order.price;
+    const seller = Object.values(w.accounts).find((a) => a.id === order.owner);
+    seller.coins += order.price;
+    note(seller, "Лот продан · +" + order.price);
+  }
+  add(p, order.item);
+  w.orders.splice(w.orders.indexOf(order), 1);
+}
+export function command(w, p, cmd) {
+  if (!cmd || !p.online) return;
+  const { op, i, value } = cmd,
+    s = w.areas[p.area];
+  if (op === "input") {
+    if (
+      !Number.isFinite(cmd.x) ||
+      !Number.isFinite(cmd.y) ||
+      !Array.isArray(cmd.keys)
+    )
+      return;
+    const d = Math.max(1, Math.hypot(cmd.x, cmd.y));
+    p.input = {
+      x: cmd.x / d,
+      y: cmd.y / d,
+      keys: cmd.keys.slice(0, 4).map(Boolean),
+    };
+    p.seen = w.time;
+    return;
+  }
+  if (op === "travel" && roads[p.zone].includes(i)) {
+    if (p.lock > w.time) return note(p, "Вы в бою · отойдите от врагов");
+    enter(w, p, i);
+    return;
+  }
+  if (op === "gather") {
+    const n = nearest(
+      p,
+      s.nodes.filter((n) => !n.wait),
+    );
+    if (!n || distance(p, n) > 105) return note(p, "Подойдите к ресурсу");
+    n.wait = 19;
+    add(p, n.item, 2);
+    note(p, items[n.item] + " +2");
+    effect(s, n, "loot", 1);
+    return;
+  }
+  if (op === "join" && p.zone !== 4) {
+    const leader = Object.values(w.accounts).find(
+      (a) => a.online && a.id === i,
+    );
+    p.party = leader ? leader.party || leader.id : 0;
+    if (leader) leader.party = p.party;
+    return;
+  }
+  if (p.zone > 1) return;
+  if (
+    op === "clan" &&
+    typeof value === "string" &&
+    /^[а-яёa-z0-9 -]{0,16}$/iu.test(value)
+  ) {
+    p.clan = value.trim().toUpperCase();
+    return;
+  }
+  if (op === "faction") {
+    p.faction = p.zone;
+    return;
+  }
+  if (op === "buy") {
+    auction(w, p, i);
+    return;
+  }
+  if (!Number.isInteger(i) || !items[i]) return;
+  const bank = p.banks[p.zone],
+    slot = slots[i];
+  if (op === "equip" && slot != null && p.bag[i]) {
+    const old = p.gear[slot];
+    if (old >= 0) add(p, old);
+    p.gear[slot] = i;
+    add(p, i, -1);
+    power(p);
+    p.hp = p.max;
+  }
+  if (op === "remove" && slot != null && p.gear[slot] === i) {
+    add(p, i);
+    p.gear[slot] = -1;
+    power(p);
+  }
+  if (op === "store" && p.bag[i]) {
+    bank[i]++;
+    add(p, i, -1);
+  }
+  if (op === "take" && bank[i]) {
+    bank[i]--;
+    add(p, i);
+  }
+  if (
+    op === "sell" &&
+    p.bag[i] &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 9999 &&
+    w.orders.filter((o) => o.owner === p.id).length < 20
+  ) {
+    add(p, i, -1);
+    w.orders.push({
+      owner: p.id,
+      item: i,
+      price: value,
+      zone: p.zone,
+      id: ++w.serial,
     });
   }
-  if (w === 1) {
-    for (const [x, y, t] of [
-      [-144, -87, 0],
-      [152, -69, 0],
-      [-164, 107, 0],
-      [125, 127, 0],
-      [-119, -163, 1],
-    ])
-      enemy(600 + x, 600 + y, t);
-  } else {
-    if (w === 3) {
-      enemy(600, 346, 2);
-      if (t === 3) enemy(600, 854, 2);
-    }
-    const count = w === 2 ? 7 + t : 2 + t;
-    for (let i = 0; i < count; i++) {
-      const a = (i * 2 * Math.PI) / count;
-      enemy(
-        600 + 300 * Math.cos(a),
-        600 + 280 * Math.sin(a),
-        i % 3 === 1 ? 1 : 0,
-      );
-    }
+  if (op === "craft" && recipes[i]) {
+    if (!recipes[i].every((n, j) => p.bag[j + 8] >= n))
+      return note(p, "Не хватает ресурсов");
+    recipes[i].forEach((n, j) => add(p, j + 8, -n));
+    add(p, i);
+    note(p, "Создано · " + items[i]);
   }
 }
-function nearest(from, list) {
-  return list.reduce(
-    (best, a) => (!best || distance(from, a) < distance(from, best) ? a : best),
-    null,
+export function allied(a, b) {
+  return (
+    a === b ||
+    !!((a.party && a.party === b.party) || (a.clan && a.clan === b.clan)) ||
+    a.faction === b.faction
   );
 }
-function move(a, dx, dy) {
-  a.x = clamp(a.x + dx, a.bound === 940 ? 260 : 125, a.bound || 1075);
-  a.y = clamp(a.y + dy, a.bound === 940 ? 260 : 125, a.bound || 1075);
-  if (Math.abs(dx) > 0.01) a.face = Math.sign(dx);
+function death(w, p, killer) {
+  if (killer && p.zone === 4) {
+    for (const i of p.gear) if (i >= 0) add(killer, i);
+    p.bag.forEach((n, i) => add(killer, i, n));
+    killer.coins += p.coins;
+    p.bag = empty();
+    p.gear = [-1, -1, -1];
+    p.coins = 0;
+    note(killer, "Трофеи · " + p.name);
+    note(p, "Поражение в PvP · имущество передано победителю");
+  } else note(p, "Поражение · вещи сохранены");
+  enter(w, p, p.faction);
 }
-function effect(s, p, type, time = 0.36, extra = {}) {
-  s.fx.push({ x: p.x, y: p.y, type, left: time, time, ...extra });
-}
-function hurt(s, p, dmg) {
-  if (p.immune > 0) return;
-  p.hp = Math.max(0, p.hp - dmg);
-  p.immune = 0.32;
-  effect(s, p, "text", 0.6, { label: "−" + dmg, color: "#ff7968" });
-}
-function hit(s, m, damage) {
-  m.hp -= damage;
-  m.flash = 0.16;
-  effect(s, m, "text", 0.54, { label: damage, color: "#ffeab5" });
-}
-function act(s, p, input, dt) {
-  p.cd = p.cd.map((c) => Math.max(0, c - dt));
-  p.immune -= dt;
-  p.mp = Math.min(100, p.mp + dt * 9);
-  let { x = 0, y = 0, keys = [] } = input;
-  const target = nearest(
-    p,
-    s.mobs.filter((m) => m.hp > 0),
-  );
-  const dir = target ? angle(p, target) : p.face === 1 ? 0 : Math.PI;
-  const range = target ? distance(p, target) : Infinity;
-  if (!x && !y && keys[0] && target && range > (p.role ? 230 : 74)) {
-    x = Math.cos(dir);
-    y = Math.sin(dir);
-  }
-  p.walk = !!(x || y);
-  p.chill = Math.max(0, (p.chill || 0) - dt);
-  const speed = p.chill ? 106 : 188;
-  move(p, x * dt * speed, y * dt * speed);
-  if (keys[2] && !p.cd[2]) {
-    const a = p.walk ? Math.atan2(y, x) : dir;
-    effect(s, p, "dash", 0.33, { a });
-    move(p, Math.cos(a) * 146, Math.sin(a) * 146);
-    p.immune = 0.46;
-    p.cd[2] = 2.4;
-  }
-  if (keys[3] && !p.cd[3] && p.hp < p.max) {
-    p.hp = Math.min(p.max, p.hp + Math.ceil(p.max * 0.48));
-    p.cd[3] = 11;
-    effect(s, p, "heal", 0.55);
-  }
-  if (keys[1] && !p.cd[1] && p.mp >= 32) {
-    p.mp -= 32;
-    p.cd[1] = 3.8;
-    if (p.role === 2) {
-      for (const ally of s.players)
-        if (ally.hp > 0 && distance(p, ally) < 360) {
-          ally.hp = Math.min(
-            ally.max,
-            ally.hp + Math.ceil((ally.max * 28) / 100),
-          );
-          effect(s, ally, "heal", 0.6);
-        }
-    } else if (p.role === 1) {
-      const center = range < 340 ? target : p;
-      effect(s, center, "blast", 0.52);
-      for (const m of s.mobs)
-        if (distance(center, m) < 145) hit(s, m, p.atk * 3);
-    } else {
-      p.immune = 1.2;
-      effect(s, p, "ice", 0.52);
-      for (const m of s.mobs)
-        if (distance(p, m) < 215) {
-          m.frozen = m.type === 2 ? 0.55 : 1.75;
-          hit(s, m, Math.round(p.atk * 1.65));
-        }
-    }
-  }
-  if (p.role) {
-    if (keys[0] && !p.cd[0] && range < 300) {
-      p.cd[0] = 0.54;
-      p.face = Math.cos(dir) > 0 ? 1 : -1;
-      effect(s, p, "bolt", 0.25, { a: dir, r: range, green: p.role === 2 });
-      hit(s, target, Math.round(p.atk * (p.role === 1 ? 1.45 : 1.05)));
-    }
-    return;
-  }
-  if (keys[0] && !p.cd[0] && (!target || distance(p, target) < 118)) {
-    p.cd[0] = 0.44;
-    p.face = Math.cos(dir) > 0 ? 1 : -1;
-    effect(s, p, "slash", 0.26, { a: dir });
-    for (const m of s.mobs)
-      if (distance(p, m) < 125 && Math.cos(angle(p, m) - dir) > -0.32)
-        hit(s, m, p.atk);
-  }
-}
-function attack(s, m, living, dt) {
-  m.flash = Math.max(0, (m.flash || 0) - dt);
-  m.walk = false;
-  m.frozen -= dt;
-  if (m.frozen > 0) return;
-  const p = nearest(m, living),
-    d = distance(m, p),
-    a = angle(m, p);
-  const mage = m.type === 1,
-    boss = m.type === 2;
-  const dmg = [9, 14, 30][m.type] + 4 * s.tier;
-  m.cd -= dt;
-  if (m.wind > 0) {
-    m.wind -= dt;
-    if (m.wind <= 0) {
-      effect(s, m, "blast", 0.4);
-      for (const h of living) if (distance(m, h) < 135) hurt(s, h, dmg);
-      m.cd = 1.6;
-    }
-    return;
-  }
-  m.face = p.x > m.x ? 1 : -1;
-  if (d > (mage ? 264 : boss ? 93 : 44)) {
-    const step = (mage ? 52 : boss ? 74 : 64) * (s.tier === 1 ? 1.38 : 1) * dt;
-    move(m, Math.cos(a) * step, Math.sin(a) * step);
-    m.walk = true;
-  } else if (m.cd <= 0) {
-    if (mage) {
-      s.shots.push({ x: m.x, y: m.y, a, dmg });
-      m.cd = s.tier === 2 ? 1.05 : 2;
-    } else if (boss) m.wind = 1.05;
-    else {
-      hurt(s, p, dmg);
-      m.cd = 1.3;
-    }
-  }
-  for (const other of s.mobs) {
-    if (other === m) continue;
-    const dist = distance(m, other);
-    if (dist < 45) {
-      const b = angle(other, m);
-      move(
-        m,
-        Math.cos(b) * (45 - dist) * dt * 6,
-        Math.sin(b) * (45 - dist) * dt * 6,
-      );
-    }
-  }
-}
-export function tick(s, inputs, dt, reward) {
-  if (s.end || !s.started) return;
+function update(w, s, players, dt) {
   s.fx = s.fx.filter((f) => (f.left -= dt) > 0);
-  for (const p of s.players) if (p.hp > 0) act(s, p, inputs[p.id] || {}, dt);
-  if (s.town) return;
+  for (const n of s.nodes) n.wait = Math.max(0, n.wait - dt);
+  for (const p of players) {
+    if (p.area !== s.key || p.hp <= 0) continue;
+    const foes =
+      s.zone === 4
+        ? players.filter((a) => a.area === p.area && !allied(p, a) && a.hp > 0)
+        : [];
+    const input = w.time - p.seen < 0.45 ? p.input : {};
+    act(
+      {
+        ...s,
+        players: players.filter((a) => allied(a, p)),
+        mobs: [...s.mobs, ...foes],
+      },
+      p,
+      input,
+      dt,
+    );
+    for (const a of foes) {
+      if (distance(a, p) < 370) p.lock = a.lock = w.time + 5;
+      if (a.hp <= 0) death(w, a, p);
+    }
+    if (p.lock <= w.time) p.hp = Math.min(p.max, p.hp + dt * 4);
+  }
+  const living = players.filter((p) => p.area === s.key && p.hp > 0);
+  if (!living.length) return;
+  s.respawn = s.respawn.filter((m) => {
+    if ((m.delay -= dt) > 0) return true;
+    s.mobs.push(mob(s, ...m.home, m.type));
+    return false;
+  });
   s.mobs = s.mobs.filter((m) => {
     if (m.hp > 0) return true;
     effect(s, m, "loot", 1);
-    reward(m.type === 2 ? "boss" : "kill");
+    for (const p of living)
+      if (distance(m, p) < 520) {
+        const boss = m.type === 2;
+        p.coins += (boss ? 80 : 8) + (p.faction === s.zone - 2 ? 4 : 0);
+        for (const i of p.gear) if (i >= 0) p.xp[i] += boss ? 10 : 1;
+        add(p, boss ? 10 : s.zone === 2 ? 8 : 9, boss ? 4 : 1);
+        if (boss) add(p, s.zone === 6 ? 5 : 6);
+        note(
+          p,
+          boss ? "Босс повержен · добыча в сумке" : "Добыча · +1 мастерство",
+        );
+        power(p);
+      }
+    if (s.zone < 5) s.respawn.push({ home: m.home, type: m.type, delay: 24 });
     return false;
   });
-  const living = s.players.filter((p) => p.hp > 0);
-  if (!living.length) {
-    s.end = "lost";
-    return;
+  for (const m of s.mobs) {
+    const targets = living.filter(
+      (p) => distance(p, m) < (m.type === 2 ? 520 : 335),
+    );
+    if (targets.length) {
+      targets.forEach((p) => (p.lock = w.time + 4));
+      attack(s, m, targets, dt);
+    } else m.walk = false;
   }
-  for (const m of s.mobs) attack(s, m, living, dt);
   s.shots = s.shots.filter((b) => {
     b.x += Math.cos(b.a) * dt * 168;
     b.y += Math.sin(b.a) * dt * 168;
@@ -330,46 +410,54 @@ export function tick(s, inputs, dt, reward) {
       hurt(s, p, b.dmg);
       return false;
     }
-    return (
-      b.x > 0 && b.y > 0 && b.x < (s.size || 1200) && b.y < (s.size || 1200)
-    );
+    return b.x > 0 && b.y > 0 && b.x < 1800 && b.y < 1800;
   });
-  if (s.sites) {
-    if (s.mobs.length && (s.tier === 1 || s.tier === 2)) {
-      s.timer = (s.timer ?? 2) - dt;
-      if (s.timer <= 0) {
-        s.timer = 4;
-        const target = living[Math.floor(Math.random() * living.length)];
-        s.trap = { x: target.x, y: target.y, left: 1.35 };
-      }
-      if (s.trap && (s.trap.left -= dt) <= 0) {
-        const ice = s.tier === 2;
-        for (const p of living)
-          if (distance(p, s.trap) < 110 && p.immune <= 0) {
-            hurt(s, p, ice ? 9 : 19);
-            if (ice) p.chill = 2;
-          }
-        effect(s, s.trap, ice ? "ice" : "blast", 0.4);
-        s.trap = null;
-      }
-    } else s.trap = null;
-    return explore(s, living, reward);
-  }
-  if (!s.mobs.length) {
-    s.shots = [];
-    if ((s.wait += dt) > 1.3) {
-      if (s.wave === 3) {
-        s.end = "won";
-        reward("win");
-      } else {
-        s.wave++;
-        s.wait = 0;
-        spawn(s);
-        for (const p of s.players) {
-          p.hp = Math.min(p.max, p.hp + Math.ceil(p.max * 0.3));
-          p.mp = 100;
-        }
-      }
+  for (const p of living) if (p.hp <= 0) death(w, p);
+}
+export function step(w, dt) {
+  w.time += dt;
+  const groups = new Map();
+  for (const p of Object.values(w.accounts))
+    if (p.online) {
+      if (!groups.has(p.area)) groups.set(p.area, []);
+      groups.get(p.area).push(p);
     }
+  for (const [key, players] of groups) {
+    const s = w.areas[key];
+    s.key = key;
+    update(w, s, players, dt);
   }
+}
+export function view(w, p) {
+  const people = Object.values(w.accounts).filter((a) => a.online);
+  const roster = people.map(({ id, name, zone, clan, faction, party }) => ({
+    id,
+    name,
+    zone,
+    clan,
+    faction,
+    party,
+  }));
+  const players = people
+    .filter((a) => a.area === p.area)
+    .map(({ id, x, y, face, hp, max, role, walk, immune, cd, name }) => ({
+      id,
+      x,
+      y,
+      face,
+      hp,
+      max,
+      role,
+      walk,
+      immune,
+      cd,
+      name,
+    }));
+  return {
+    ...w.areas[p.area],
+    players,
+    roster,
+    me: p,
+    orders: w.orders.filter((o) => o.zone === p.zone),
+  };
 }
